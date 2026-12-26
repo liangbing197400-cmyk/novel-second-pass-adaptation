@@ -5,13 +5,13 @@
 ## 克隆
 
 ```bash
-git clone https://github.com/<你的用户名>/novel-second-pass-adaptation.git
+git clone https://github.com/liangbing197400-cmyk/novel-second-pass-adaptation.git
 ```
 
 ## 使用 Skills CLI 安装
 
 ```bash
-npx skills add <你的用户名>/novel-second-pass-adaptation --skill novel-second-pass-adaptation
+npx skills add liangbing197400-cmyk/novel-second-pass-adaptation --skill novel-second-pass-adaptation
 ```
 
 ## 手动安装
