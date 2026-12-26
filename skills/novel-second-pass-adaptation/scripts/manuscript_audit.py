@@ -10,6 +10,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import statistics
 import sys
 import zipfile
 from collections import Counter
@@ -95,7 +96,7 @@ def chapter_stats(text: str) -> list[dict[str, object]]:
     return chapters
 
 
-def audit(path: Path, source: Path | None) -> dict[str, object]:
+def audit(path: Path, source: Path | None, examples: int = 10) -> dict[str, object]:
     text = read_text(path)
     value = compact(text)
     paragraphs = [item.strip() for item in re.split(r"\n\s*\n|\n", text) if item.strip()]
@@ -130,8 +131,8 @@ def audit(path: Path, source: Path | None) -> dict[str, object]:
             overlap[f"draft_{size}_char_containment"] = round(
                 len(shared) / len(draft_set), 6
             ) if draft_set else 0
-            if size == 20:
-                overlap["shared_20_char_examples"] = sorted(shared)[:10]
+            if size in (12, 20, 30):
+                overlap[f"shared_{size}_char_examples"] = sorted(shared)[:examples]
         result["source_overlap"] = overlap
 
     return result
@@ -149,7 +150,10 @@ def print_human(result: dict[str, object]) -> None:
     chapters = result["chapters"]
     if isinstance(chapters, list) and chapters:
         lengths = [int(item["characters"]) for item in chapters if isinstance(item, dict)]
-        print(f"章节字数范围：{min(lengths)} 到 {max(lengths)}，平均 {sum(lengths) / len(lengths):.0f}")
+        print(
+            f"章节字数范围：{min(lengths)} 到 {max(lengths)}，"
+            f"平均 {sum(lengths) / len(lengths):.0f}，中位数 {statistics.median(lengths):.0f}"
+        )
 
     repeated = result["repeated_8_char_phrases"]
     if isinstance(repeated, list) and repeated:
@@ -173,6 +177,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="中文小说改写稿机械审计")
     parser.add_argument("draft", type=Path, help="改写稿路径，支持 TXT、Markdown、DOCX")
     parser.add_argument("--source", type=Path, help="可选的原著或参照文本路径")
+    parser.add_argument("--examples", type=int, default=10, help="每种重合片段最多输出的例子数")
     parser.add_argument("--json", action="store_true", help="输出 JSON")
     args = parser.parse_args()
 
@@ -182,7 +187,7 @@ def main() -> int:
         parser.error(f"找不到对照文件：{args.source}")
 
     try:
-        result = audit(args.draft, args.source)
+        result = audit(args.draft, args.source, max(0, args.examples))
     except Exception as error:
         print(f"审计失败：{error}", file=sys.stderr)
         return 1
