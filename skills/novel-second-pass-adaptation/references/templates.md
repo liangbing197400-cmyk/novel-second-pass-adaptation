@@ -283,3 +283,60 @@
 - 建议项：位置、片段、读感判断。
 - 改前 / 改后对照：
 - 未改变的剧情事实、知情范围和伏笔时点：
+
+## 章节工作区与提交记录
+
+- 章节与工作区路径：
+- 本章意图 intent：
+- 上下文清单 context：
+- 输入轨迹 trace：
+- 候选正文 draft：
+- 状态增量 state-delta：
+- 审稿观察 observations：
+- 校验结果：
+- 提交版本 state_revision：
+- 原子提交文件清单：
+- 中断恢复点：
+
+## 状态增量 delta
+
+- chapter：
+- base_state_revision：
+- changes：
+  - type：
+  - id / subject：
+  - from / to / visibility：
+  - fact：
+  - evidence（正文位置）：
+  - last_advanced_chapter：
+- 校验脚本结果：
+
+## 上下文 trace
+
+- protected（不可压缩）：
+- compressible（可摘要）：
+- retrieved（来源与位置）：
+- excluded（排除项与原因）：
+- 压缩方式：
+- 审稿回查结论：
+
+## Observation 审稿记录
+
+- 位置：
+- 维度：角色记忆 / 物资 / 伏笔 / 大纲偏离 / 节奏 / 情感弧 / 知情边界 / 原著映射。
+- 证据：
+- 影响：
+- 建议动作：
+- 处理决定：修订 / 保留 / 延后。
+- 修订版本：
+
+## 非正史分支推演
+
+- 推演时点与正史版本：
+- 分支节拍：
+- 人物决定：
+- 预计状态变化：
+- 风险：
+- 作者意图匹配度：
+- 反映射检查（A 模式）：
+- 决定：采用为候选计划 / 淘汰 / 过期。
