@@ -24,6 +24,19 @@ CHAPTER_RE = re.compile(
 )
 SENTENCE_RE = re.compile(r"[^。！？!?…]+[。！？!?…]*")
 DIALOGUE_RE = re.compile(r"“([^”]*)”|「([^」]*)」|\"([^\"]*)\"")
+AI_PATTERNS = [
+    ("not_but_construction", "review", re.compile(r"不是[^。！？\n]{0,30}而是")),
+    ("trailer_ending", "review", re.compile(r"才刚刚开始|没人知道|真正的较量|好戏才刚刚")),
+    ("abstract_realization", "review", re.compile(r"这一刻[，,]?[他她]?(?:才)?(?:明白|意识到|懂了)")),
+    ("fate_gear", "review", re.compile(r"命运的齿轮|命运的洪流|时代的洪流")),
+    ("frozen_air", "advisory", re.compile(r"空气仿佛凝固|空气瞬间凝固|气氛瞬间凝固")),
+    ("eye_flash", "advisory", re.compile(r"眼中闪过一丝|眼底闪过一丝|眸中闪过一丝")),
+    ("mouth_arc", "advisory", re.compile(r"嘴角勾起一抹|唇角勾起一抹")),
+    ("heart_shock", "advisory", re.compile(r"心中一震|心头一震|浑身一震")),
+    ("soft_adverb_cluster", "advisory", re.compile(r"缓缓|微微|轻轻|仿佛|似乎|不禁")),
+]
+ENGINEERING_RE = re.compile(r"TODO|TBD|待补充|待完善|细纲|本章目标|情节点|作者真相|读者已知|伏笔编号|state_revision", re.IGNORECASE)
+UNFINISHED_RE = re.compile(r"(?:未完待续|下章再续|……\s*$|——\s*$)", re.MULTILINE)
 
 
 def read_docx(path: Path) -> str:
@@ -106,18 +119,51 @@ def audit(path: Path, source: Path | None, examples: int = 10) -> dict[str, obje
     for match in DIALOGUE_RE.finditer(text):
         dialogue_characters += len(compact(next(group for group in match.groups() if group is not None)))
 
+    paragraph_lengths = [len(compact(item)) for item in paragraphs]
+    ai_pattern_hits = []
+    for name, severity, pattern in AI_PATTERNS:
+        matches = list(pattern.finditer(text))
+        if matches:
+            ai_pattern_hits.append(
+                {
+                    "pattern": name,
+                    "severity": severity,
+                    "count": len(matches),
+                    "examples": [match.group(0)[:80] for match in matches[:3]],
+                }
+            )
+    engineering_hits = [match.group(0) for match in ENGINEERING_RE.finditer(text)]
     result: dict[str, object] = {
         "file": str(path),
         "characters_without_whitespace": len(value),
         "paragraphs": len(paragraphs),
+        "average_paragraph_characters": round(
+            sum(paragraph_lengths) / len(paragraph_lengths), 2
+        )
+        if paragraph_lengths
+        else 0,
+        "short_paragraph_ratio": round(
+            sum(1 for length in paragraph_lengths if length <= 30) / len(paragraph_lengths), 4
+        )
+        if paragraph_lengths
+        else 0,
         "sentences": len(sentences),
         "average_sentence_characters": round(sum(sentence_lengths) / len(sentence_lengths), 2)
+        if sentence_lengths
+        else 0,
+        "median_sentence_characters": statistics.median(sentence_lengths)
         if sentence_lengths
         else 0,
         "dialogue_character_ratio": round(dialogue_characters / len(value), 4) if value else 0,
         "chapters_detected": len(chapter_stats(text)),
         "chapters": chapter_stats(text),
         "repeated_8_char_phrases": repeated_phrases(text),
+        "ai_pattern_hits": ai_pattern_hits,
+        "engineering_marker_hits": {
+            "count": len(engineering_hits),
+            "examples": engineering_hits[:10],
+        },
+        "possible_unfinished_markers": len(UNFINISHED_RE.findall(text)),
     }
 
     if source is not None:
@@ -143,7 +189,11 @@ def print_human(result: dict[str, object]) -> None:
     print(f"去空白字符：{result['characters_without_whitespace']}")
     print(f"段落：{result['paragraphs']}")
     print(f"句子：{result['sentences']}")
-    print(f"平均句长：{result['average_sentence_characters']} 字")
+    print(f"平均段长：{result['average_paragraph_characters']} 字，短段占比：{result['short_paragraph_ratio']:.2%}")
+    print(
+        f"平均句长：{result['average_sentence_characters']} 字，"
+        f"句长中位数：{result['median_sentence_characters']} 字"
+    )
     print(f"对话字符占比：{result['dialogue_character_ratio']:.2%}")
     print(f"识别章节：{result['chapters_detected']}")
 
@@ -154,6 +204,18 @@ def print_human(result: dict[str, object]) -> None:
             f"章节字数范围：{min(lengths)} 到 {max(lengths)}，"
             f"平均 {sum(lengths) / len(lengths):.0f}，中位数 {statistics.median(lengths):.0f}"
         )
+
+    ai_hits = result.get("ai_pattern_hits")
+    if isinstance(ai_hits, list) and ai_hits:
+        print("\nAI 腔句式扫描（只作定位，需结合语境判断）：")
+        for item in ai_hits:
+            if isinstance(item, dict):
+                print(f"- {item['pattern']} [{item['severity']}]：{item['count']} 处")
+    engineering = result.get("engineering_marker_hits")
+    if isinstance(engineering, dict) and engineering.get("count"):
+        print(f"\n工程词/占位标记：{engineering['count']} 处，例子：{engineering['examples']}")
+    if result.get("possible_unfinished_markers"):
+        print(f"疑似未完标记：{result['possible_unfinished_markers']} 处")
 
     repeated = result["repeated_8_char_phrases"]
     if isinstance(repeated, list) and repeated:
